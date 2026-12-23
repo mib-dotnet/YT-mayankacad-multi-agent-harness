@@ -10,7 +10,7 @@ import sys
 from harness_demo.config import ROOT, settings
 from harness_demo.models import PROVIDERS, describe, get_model
 
-OK, WARN, FAIL = "✅", "⚠️ ", "❌"
+OK, WARN, FAIL = "OK", "WARN", "FAIL"
 
 
 def line(mark: str, what: str, detail: str = "") -> None:
@@ -30,17 +30,24 @@ def check_env_file() -> None:
 
 def check_model() -> None:
     cfg = settings()
-    provider = cfg.model.split(":", 1)[0]
+    model_name = cfg.model
+    if ":" in model_name:
+        provider = model_name.split(":", 1)[0]
+    else:
+        provider = model_name.split("/", 1)[0]
     key = PROVIDERS.get(provider)
     if key and not os.getenv(key):
-        line(FAIL, f"Model {cfg.model}", f"{key} is empty in .env")
+        line(FAIL, f"Model {model_name}", f"{key} is empty in .env")
         return
     try:
         model = get_model()
+        if model is None:
+            line(WARN, f"Model {model_name}", "provider returned no model")
+            return
         answer = model.invoke("Reply with the single word: ready").content
         line(OK, f"Model {describe(model)}", str(answer)[:60])
     except Exception as e:  # noqa: BLE001 - report any provider error
-        line(FAIL, f"Model {cfg.model}", f"{type(e).__name__}: {str(e)[:120]}")
+        line(FAIL, f"Model {model_name}", f"{type(e).__name__}: {str(e)[:120]}")
 
 
 CHECKS = [check_python, check_env_file, check_model]
